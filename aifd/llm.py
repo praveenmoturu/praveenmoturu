@@ -35,9 +35,10 @@ class OpenAIChat:
             "max_tokens": s.max_tokens,
         }
         try:
+            headers = {"Authorization": f"Bearer {s.openai_api_key}"} if s.openai_api_key else {}
             r = httpx.post(
                 f"{s.openai_base_url}/chat/completions",
-                headers={"Authorization": f"Bearer {s.openai_api_key}"},
+                headers=headers,
                 json=payload,
                 timeout=120,
             )

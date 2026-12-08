@@ -167,7 +167,10 @@ class Agent:
         extra_context: str = "",
         task: str = "",
     ) -> AgentReply:
-        query = f"{message}\n{task}"
+        previous_user = next(
+            (m["content"] for m in reversed(history or []) if m["role"] == "user"), ""
+        )
+        query = f"{message}\n{previous_user}"
         results = self.kb.search(query, top_k=self.top_k, audience=self.profile.id)
         sources = [
             {"n": i, "citation": r.chunk.citation(), "source": r.chunk.source}

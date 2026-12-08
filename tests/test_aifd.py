@@ -69,6 +69,21 @@ def test_chat_uses_llm_with_grounding_and_keeps_session():
     assert "[AI FDA said]" in messages[0]["content"]
 
 
+def test_retrieval_uses_request_not_generic_task():
+    base = kb()
+    agent = Orchestrator(llm=OfflineLLM(), kb=base).agents["fda"]
+    reply = agent.respond("QLoRA fine-tuning of Llama for claims", task="Produce the architecture and roadmap")
+    assert any("Fine-Tuning" in s["citation"] for s in reply.sources)
+
+
+def test_follow_up_retrieval_uses_previous_question():
+    agent = Orchestrator(llm=OfflineLLM(), kb=kb()).agents["fde"]
+    history = [{"role": "user", "content": "How do I serve models with vLLM?"},
+               {"role": "assistant", "content": "..."}]
+    reply = agent.respond("Can you expand on that?", history)
+    assert any("LLMOps" in s["citation"] for s in reply.sources)
+
+
 def test_engagement_runs_design_build_review():
     llm = FakeLLM()
     orch = Orchestrator(llm=llm, kb=kb())

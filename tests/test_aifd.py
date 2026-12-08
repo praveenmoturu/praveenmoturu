@@ -1,7 +1,7 @@
 from fastapi.testclient import TestClient
 
 from aifd.config import Settings
-from aifd.knowledge import KnowledgeBase, parse_markdown
+from aifd.knowledge import KnowledgeBase, parse_markdown, tokenize
 from aifd.llm import OfflineLLM
 from aifd.orchestrator import Orchestrator, route
 from aifd.server import create_app
@@ -28,6 +28,10 @@ def test_parse_markdown_front_matter_and_sections():
     assert [c.section for c in chunks] == ["", "S1", "S2"]
     assert chunks[1].doc_title == "T" and chunks[1].tags == ["a", "b"]
     assert chunks[1].audience == ["fde"]
+
+
+def test_tokenize_splits_hyphenated_words():
+    assert {"hipaa-compliant", "hipaa", "compliant"} <= set(tokenize("HIPAA-compliant assistant"))
 
 
 def test_knowledge_base_covers_core_ai_topics():

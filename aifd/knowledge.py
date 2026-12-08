@@ -17,7 +17,13 @@ _STOPWORDS = frozenset(
 
 
 def tokenize(text: str) -> list[str]:
-    return [t for t in _TOKEN_RE.findall(text.lower()) if t not in _STOPWORDS]
+    tokens: list[str] = []
+    for t in _TOKEN_RE.findall(text.lower()):
+        if t not in _STOPWORDS:
+            tokens.append(t)
+        if "-" in t:
+            tokens.extend(part for part in t.split("-") if part and part not in _STOPWORDS)
+    return tokens
 
 
 @dataclass

@@ -78,10 +78,18 @@ def test_retrieval_uses_request_not_generic_task():
 
 def test_follow_up_retrieval_uses_previous_question():
     agent = Orchestrator(llm=OfflineLLM(), kb=kb()).agents["fde"]
-    history = [{"role": "user", "content": "How do I serve models with vLLM?"},
-               {"role": "assistant", "content": "..."}]
-    reply = agent.respond("Can you expand on that?", history)
+    reply = agent.respond("Can you expand on that?",
+                          previous_request="How do I serve models with vLLM?")
     assert any("LLMOps" in s["citation"] for s in reply.sources)
+
+
+def test_new_topic_is_not_crowded_out_by_previous_request():
+    orch = Orchestrator(llm=OfflineLLM(), kb=kb())
+    first = orch.chat("How do I serve models with vLLM continuous batching quantization?", agent="fde")
+    second = orch.chat("What does the EU AI Act require for high-risk systems?", agent="fde",
+                       session_id=first["session_id"])
+    citations = [s["citation"] for s in second["replies"][0]["sources"]]
+    assert "Governance" in citations[0] and not any("LLMOps" in c for c in citations)
 
 
 def test_engagement_runs_design_build_review():

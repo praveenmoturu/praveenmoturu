@@ -107,6 +107,9 @@ class Orchestrator:
         ids = ["fda", "fde"] if target == "both" else [target]
 
         histories = {i: session.history_for(i) for i in ids}
+        previous_request = next(
+            (t["content"] for t in reversed(session.transcript) if t["role"] == "user"), ""
+        )
         session.transcript.append({"role": "user", "content": message})
         replies: list[AgentReply] = []
         for i in ids:
@@ -114,7 +117,10 @@ class Orchestrator:
             if replies:
                 extra = f"[{replies[-1].name} already answered]:\n{replies[-1].content}"
             task = "Add the implementation perspective; do not repeat the architect." if extra else ""
-            reply = self.agents[i].respond(message, histories[i], extra_context=extra, task=task)
+            reply = self.agents[i].respond(
+                message, histories[i], extra_context=extra, task=task,
+                previous_request=previous_request,
+            )
             self._record(session, reply)
             replies.append(reply)
         return {"session_id": session.id, "routed_to": target,

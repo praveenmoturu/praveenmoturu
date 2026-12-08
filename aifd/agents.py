@@ -5,8 +5,11 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass, field
 
-from .knowledge import KnowledgeBase, SearchResult
+from .knowledge import KnowledgeBase, SearchResult, tokenize
 from .llm import LLM, LLMError, Message, OfflineLLM
+
+
+_FOLLOW_UP_MAX_TERMS = 5
 
 
 @dataclass(frozen=True)
@@ -166,12 +169,9 @@ class Agent:
         history: list[Message] | None = None,
         extra_context: str = "",
         task: str = "",
+        previous_request: str = "",
     ) -> AgentReply:
-        previous_user = next(
-            (m["content"] for m in reversed(history or []) if m["role"] == "user"), ""
-        )
-        query = f"{message}\n{previous_user}"
-        results = self.kb.search(query, top_k=self.top_k, audience=self.profile.id)
+        results = self._retrieve(message, previous_request)
         sources = [
             {"n": i, "citation": r.chunk.citation(), "source": r.chunk.source}
             for i, r in enumerate(results, 1)
@@ -203,6 +203,18 @@ class Agent:
             sources=sources,
             provider=self.llm.name,
         )
+
+    def _retrieve(self, message: str, previous_request: str) -> list[SearchResult]:
+        results = self.kb.search(message, top_k=self.top_k, audience=self.profile.id)
+        if previous_request and len(tokenize(message)) < _FOLLOW_UP_MAX_TERMS:
+            seen = {r.chunk.id for r in results}
+            for r in self.kb.search(f"{message}\n{previous_request}", top_k=self.top_k,
+                                    audience=self.profile.id):
+                if len(results) >= self.top_k:
+                    break
+                if r.chunk.id not in seen:
+                    results.append(r)
+        return results
 
     def _offline_answer(
         self, message: str, results: list[SearchResult], extra_context: str, task: str

@@ -92,6 +92,14 @@ def test_new_topic_is_not_crowded_out_by_previous_request():
     assert "Governance" in citations[0] and not any("LLMOps" in c for c in citations)
 
 
+def test_engagement_follow_up_keeps_previous_topic():
+    orch = Orchestrator(llm=OfflineLLM(), kb=kb())
+    first = orch.engagement("Serve Llama with vLLM continuous batching", review=False)
+    second = orch.engagement("Can you expand on that?", session_id=first["session_id"], review=False)
+    for step in second["steps"]:
+        assert any("LLMOps" in s["citation"] for s in step["sources"])
+
+
 def test_engagement_runs_design_build_review():
     llm = FakeLLM()
     orch = Orchestrator(llm=llm, kb=kb())

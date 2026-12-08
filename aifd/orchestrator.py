@@ -55,6 +55,9 @@ class Session:
     id: str
     transcript: list[dict] = field(default_factory=list)
 
+    def last_user_message(self) -> str:
+        return next((t["content"] for t in reversed(self.transcript) if t["role"] == "user"), "")
+
     def history_for(self, agent_id: str, limit: int = 12) -> list[Message]:
         msgs: list[Message] = []
         for t in self.transcript[-limit:]:
@@ -107,9 +110,7 @@ class Orchestrator:
         ids = ["fda", "fde"] if target == "both" else [target]
 
         histories = {i: session.history_for(i) for i in ids}
-        previous_request = next(
-            (t["content"] for t in reversed(session.transcript) if t["role"] == "user"), ""
-        )
+        previous_request = session.last_user_message()
         session.transcript.append({"role": "user", "content": message})
         replies: list[AgentReply] = []
         for i in ids:
@@ -130,12 +131,14 @@ class Orchestrator:
         """FDA designs the solution, FDE plans and builds it, FDA reviews the build."""
         session = self.session(session_id)
         fda_history, fde_history = session.history_for(FDA.id), session.history_for(FDE.id)
+        previous_request = session.last_user_message()
         session.transcript.append({"role": "user", "content": brief})
         fda, fde = self.agents[FDA.id], self.agents[FDE.id]
 
         design = fda.respond(
             brief,
             fda_history,
+            previous_request=previous_request,
             task="Run discovery and produce the target solution architecture and roadmap for this "
                  "customer brief, ending with explicit handoff notes for the AI FDE.",
         )
@@ -144,6 +147,7 @@ class Orchestrator:
         build = fde.respond(
             brief,
             fde_history,
+            previous_request=previous_request,
             extra_context=f"[AI FDA solution design]:\n{design.content}",
             task="Implement the AI FDA's design: give the build plan, project structure, key "
                  "runnable code, evaluation plan and deployment steps. Flag any design concerns.",

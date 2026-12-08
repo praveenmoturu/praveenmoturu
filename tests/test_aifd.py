@@ -111,3 +111,6 @@ def test_api_endpoints():
     assert len(r.json()["steps"]) == 2
     assert client.get("/api/knowledge/search", params={"q": "vector database"}).json()["results"]
     assert client.get("/").status_code == 200
+    r = client.post("/api/chat", json={"message": "hi", "session_id": "guessable"})
+    assert r.json()["session_id"] != "guessable"
+    assert client.get("/api/sessions/guessable").status_code == 404

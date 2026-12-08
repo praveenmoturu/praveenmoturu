@@ -90,7 +90,7 @@ class Orchestrator:
     def session(self, session_id: str | None) -> Session:
         if session_id and session_id in self.sessions:
             return self.sessions[session_id]
-        s = Session(id=session_id or uuid.uuid4().hex)
+        s = Session(id=uuid.uuid4().hex)
         self.sessions[s.id] = s
         return s
 

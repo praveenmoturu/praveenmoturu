@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>AI FDA & AI FDE</title>
 <script src="https://cdn.jsdelivr.net/npm/marked@12.0.2/marked.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/dompurify@3.1.6/dist/purify.min.js"></script>
 <style>
   :root { --bg:#0f1117; --panel:#171a23; --line:#262b38; --text:#e6e8ee; --muted:#8b93a7;
           --fda:#7c9cff; --fde:#3ecf8e; --user:#2a3040; }
@@ -77,12 +78,15 @@ const mode = document.getElementById('mode');
 const send = document.getElementById('send');
 let sessionId = null;
 
-const md = (t) => (window.marked ? marked.parse(t) : t.replace(/[&<>]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;'}[c])).replace(/\n/g,'<br>'));
+const escapeHtml = (t) => t.replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const md = (t) => (window.marked && window.DOMPurify)
+  ? DOMPurify.sanitize(marked.parse(t))
+  : escapeHtml(t).replace(/\n/g, '<br>');
 
 function add(cls, who, content, sources) {
   const el = document.createElement('div');
   el.className = 'msg ' + cls;
-  el.innerHTML = `<div class="who">${who}</div><div class="body">${md(content)}</div>`;
+  el.innerHTML = `<div class="who">${escapeHtml(who)}</div><div class="body">${md(content)}</div>`;
   if (sources && sources.length) {
     const s = document.createElement('div');
     s.className = 'sources';

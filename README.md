@@ -19,7 +19,7 @@ flowchart LR
   FDA & FDE --> LLM[[Anthropic / OpenAI-compatible LLM<br/>or offline mode]]
 ```
 
-- **Knowledge base** (`knowledge/*.md`): 17 topics — AI/ML foundations, LLM landscape & model selection, prompt/context engineering, RAG, agents & MCP, fine-tuning, evaluation, LLMOps/MLOps, infrastructure & cost, security & guardrails, governance & regulation, classical ML, vision/speech/multimodal, cloud AI platforms, data engineering, plus FDA and FDE playbooks. Add or edit Markdown files to extend it; each agent retrieves relevant sections and cites them as `[n]`.
+- **Knowledge base** (`aifd/kb/*.md`, shipped with the package): 17 topics — AI/ML foundations, LLM landscape & model selection, prompt/context engineering, RAG, agents & MCP, fine-tuning, evaluation, LLMOps/MLOps, infrastructure & cost, security & guardrails, governance & regulation, classical ML, vision/speech/multimodal, cloud AI platforms, data engineering, plus FDA and FDE playbooks. Add or edit Markdown files to extend it; each agent retrieves relevant sections and cites them as `[n]`.
 - **Agents** (`aifd/agents.py`): role-specific system prompts, expertise, response structure and checklists. Retrieval is boosted toward each agent's audience.
 - **Orchestrator** (`aifd/orchestrator.py`): auto-routes a message to the FDA, FDE or both; keeps per-session shared transcripts so the agents see each other's answers; runs a full **engagement** (FDA design → FDE implementation → FDA review).
 - **Providers** (`aifd/llm.py`): Anthropic, any OpenAI-compatible endpoint (OpenAI, Azure OpenAI, vLLM, Ollama, Groq, Together…), or **offline** mode, which answers extractively from the knowledge base when no API key is set.
@@ -54,7 +54,7 @@ docker build -t aifd . && docker run -p 8000:8000 -e ANTHROPIC_API_KEY=... aifd
 | `OPENAI_API_KEY` / `OPENAI_MODEL` / `OPENAI_BASE_URL` | — / `gpt-4o-mini` / OpenAI | OpenAI or compatible |
 | `AIFD_TOP_K` | `6` | Knowledge chunks retrieved per answer |
 | `AIFD_TEMPERATURE` / `AIFD_MAX_TOKENS` | `0.3` / `2500` | Generation settings |
-| `AIFD_KNOWLEDGE_DIR` | `./knowledge` | Knowledge base location |
+| `AIFD_KNOWLEDGE_DIR` | `aifd/kb` | Knowledge base location |
 
 ## API
 

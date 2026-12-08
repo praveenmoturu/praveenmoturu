@@ -25,4 +25,4 @@ aifd = "aifd.cli:main"
 packages = ["aifd"]
 
 [tool.setuptools.package-data]
-aifd = ["static/*"]
+aifd = ["static/*", "kb/*.md"]

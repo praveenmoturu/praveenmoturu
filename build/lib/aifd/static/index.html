@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>AI FDA & AI FDE</title>
+<script src="https://cdn.jsdelivr.net/npm/marked@12.0.2/marked.min.js"></script>
+<style>
+  :root { --bg:#0f1117; --panel:#171a23; --line:#262b38; --text:#e6e8ee; --muted:#8b93a7;
+          --fda:#7c9cff; --fde:#3ecf8e; --user:#2a3040; }
+  * { box-sizing: border-box; }
+  body { margin:0; font:15px/1.55 system-ui,-apple-system,Segoe UI,Roboto,sans-serif; background:var(--bg); color:var(--text); }
+  header { padding:14px 20px; border-bottom:1px solid var(--line); display:flex; gap:16px; align-items:center; flex-wrap:wrap; }
+  header h1 { font-size:18px; margin:0; }
+  .pill { font-size:12px; color:var(--muted); border:1px solid var(--line); padding:2px 8px; border-radius:99px; }
+  main { display:grid; grid-template-columns: 300px 1fr; height: calc(100vh - 57px); }
+  aside { border-right:1px solid var(--line); padding:16px; overflow:auto; }
+  .card { background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:12px; margin-bottom:12px; }
+  .card h3 { margin:0 0 4px; font-size:15px; }
+  .card.fda h3 { color:var(--fda); } .card.fde h3 { color:var(--fde); }
+  .card p, .card li { color:var(--muted); font-size:13px; }
+  .card ul { padding-left:18px; margin:6px 0 0; }
+  #chat { display:flex; flex-direction:column; min-height:0; }
+  #log { flex:1; overflow:auto; padding:20px; }
+  .msg { max-width:900px; margin:0 auto 14px; padding:12px 16px; border-radius:10px; background:var(--panel); border:1px solid var(--line); }
+  .msg.user { background:var(--user); }
+  .msg .who { font-weight:600; font-size:13px; margin-bottom:6px; }
+  .msg.fda .who { color:var(--fda); } .msg.fde .who { color:var(--fde); }
+  .msg pre { background:#0b0d12; padding:10px; border-radius:6px; overflow:auto; }
+  .msg code { font-size:13px; }
+  .sources { font-size:12px; color:var(--muted); margin-top:8px; border-top:1px dashed var(--line); padding-top:6px; }
+  form { border-top:1px solid var(--line); padding:12px 20px; display:flex; gap:10px; align-items:flex-end; }
+  textarea { flex:1; resize:vertical; min-height:52px; max-height:240px; background:var(--panel); color:var(--text); border:1px solid var(--line); border-radius:8px; padding:10px; font:inherit; }
+  select, button { background:var(--panel); color:var(--text); border:1px solid var(--line); border-radius:8px; padding:10px 12px; font:inherit; }
+  button { background:#3b5bdb; border-color:#3b5bdb; cursor:pointer; }
+  button:disabled { opacity:.5; cursor:wait; }
+  .examples button { display:block; width:100%; text-align:left; background:transparent; border-color:var(--line); color:var(--muted); font-size:13px; margin-bottom:6px; padding:8px; }
+  @media (max-width: 800px) { main { grid-template-columns: 1fr; } aside { display:none; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>AI FDA &amp; AI FDE</h1>
+  <span class="pill" id="provider">provider: …</span>
+  <span class="pill" id="kbsize"></span>
+</header>
+<main>
+  <aside>
+    <div id="agents"></div>
+    <div class="card examples">
+      <h3>Try</h3>
+      <button data-mode="engagement">A hospital wants a HIPAA-compliant assistant that answers clinicians' questions from internal policies.</button>
+      <button data-mode="fda">Should we use RAG or fine-tuning for a customer-support copilot? Compare cost and risk.</button>
+      <button data-mode="fde">Write Python code for a hybrid search RAG pipeline with reranking and an eval harness.</button>
+      <button data-mode="auto">How do we defend our agent against prompt injection?</button>
+    </div>
+  </aside>
+  <section id="chat">
+    <div id="log"></div>
+    <form id="form">
+      <select id="mode" title="Who should answer">
+        <option value="auto">Auto-route</option>
+        <option value="fda">AI FDA (Architect)</option>
+        <option value="fde">AI FDE (Engineer)</option>
+        <option value="both">Both</option>
+        <option value="engagement">Engagement: FDA → FDE → review</option>
+      </select>
+      <textarea id="input" placeholder="Describe the customer problem or ask an AI question… (Ctrl+Enter to send)"></textarea>
+      <button id="send" type="submit">Send</button>
+    </form>
+  </section>
+</main>
+<script>
+const log = document.getElementById('log');
+const input = document.getElementById('input');
+const mode = document.getElementById('mode');
+const send = document.getElementById('send');
+let sessionId = null;
+
+const md = (t) => (window.marked ? marked.parse(t) : t.replace(/[&<>]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;'}[c])).replace(/\n/g,'<br>'));
+
+function add(cls, who, content, sources) {
+  const el = document.createElement('div');
+  el.className = 'msg ' + cls;
+  el.innerHTML = `<div class="who">${who}</div><div class="body">${md(content)}</div>`;
+  if (sources && sources.length) {
+    const s = document.createElement('div');
+    s.className = 'sources';
+    s.textContent = 'Sources: ' + sources.map(x => `[${x.n}] ${x.citation}`).join(' · ');
+    el.appendChild(s);
+  }
+  log.appendChild(el);
+  log.scrollTop = log.scrollHeight;
+  return el;
+}
+
+async function api(path, body) {
+  const r = await fetch(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  if (!r.ok) throw new Error(await r.text());
+  return r.json();
+}
+
+async function submit(text, m) {
+  if (!text.trim()) return;
+  add('user', 'You', text);
+  input.value = '';
+  send.disabled = true;
+  const pending = add('', '…', m === 'engagement' ? 'Running engagement: AI FDA is designing, then AI FDE builds, then FDA reviews…' : 'Thinking…');
+  try {
+    let replies;
+    if (m === 'engagement') {
+      const res = await api('/api/engagement', { brief: text, session_id: sessionId });
+      sessionId = res.session_id; replies = res.steps;
+    } else {
+      const res = await api('/api/chat', { message: text, agent: m, session_id: sessionId });
+      sessionId = res.session_id; replies = res.replies;
+    }
+    pending.remove();
+    replies.forEach((r, i) => {
+      const label = m === 'engagement' ? ['1 · Design', '2 · Build', '3 · Review'][i] + ' — ' : '';
+      add(r.agent, `${label}${r.name}`, r.content, r.sources);
+    });
+  } catch (e) {
+    pending.remove();
+    add('', 'Error', String(e));
+  } finally {
+    send.disabled = false;
+  }
+}
+
+document.getElementById('form').addEventListener('submit', (e) => { e.preventDefault(); submit(input.value, mode.value); });
+input.addEventListener('keydown', (e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) submit(input.value, mode.value); });
+document.querySelectorAll('.examples button').forEach(b => b.addEventListener('click', () => { mode.value = b.dataset.mode; submit(b.textContent, b.dataset.mode); }));
+
+fetch('/api/agents').then(r => r.json()).then(d => {
+  document.getElementById('provider').textContent = 'provider: ' + d.provider;
+  document.getElementById('agents').innerHTML = d.agents.map(a =>
+    `<div class="card ${a.id}"><h3>${a.name}</h3><p><b>${a.title}</b> — ${a.mission}</p><ul>${a.expertise.slice(0,5).map(x => `<li>${x}</li>`).join('')}</ul></div>`).join('');
+});
+fetch('/health').then(r => r.json()).then(d => { document.getElementById('kbsize').textContent = `knowledge chunks: ${d.chunks}`; });
+</script>
+</body>
+</html>

@@ -1,0 +1,28 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "aifd"
+version = "0.1.0"
+description = "AI Forward Deployed Architect (FDA) and AI Forward Deployed Engineer (FDE) multi-agent app"
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = [
+  "fastapi>=0.110",
+  "uvicorn>=0.27",
+  "httpx>=0.27",
+  "pydantic>=2.5",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=7.4"]
+
+[project.scripts]
+aifd = "aifd.cli:main"
+
+[tool.setuptools]
+packages = ["aifd"]
+
+[tool.setuptools.package-data]
+aifd = ["static/*", "kb/*.md"]

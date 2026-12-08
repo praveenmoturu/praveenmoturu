@@ -91,6 +91,9 @@ def test_engagement_runs_design_build_review():
     assert [s["agent"] for s in result["steps"]] == ["fda", "fde", "fda"]
     assert "reply #1" in llm.calls[1][1][-1]["content"]
 
+    orch.engagement("Now for the claims team", session_id=result["session_id"], review=False)
+    assert "call-centre copilot" in llm.calls[3][1][0]["content"]
+
 
 def test_offline_mode_answers_from_knowledge():
     orch = Orchestrator(llm=OfflineLLM(), kb=kb())

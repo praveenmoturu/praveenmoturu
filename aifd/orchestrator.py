@@ -123,11 +123,13 @@ class Orchestrator:
     def engagement(self, brief: str, session_id: str | None = None, review: bool = True) -> dict:
         """FDA designs the solution, FDE plans and builds it, FDA reviews the build."""
         session = self.session(session_id)
+        fda_history, fde_history = session.history_for(FDA.id), session.history_for(FDE.id)
         session.transcript.append({"role": "user", "content": brief})
         fda, fde = self.agents[FDA.id], self.agents[FDE.id]
 
         design = fda.respond(
             brief,
+            fda_history,
             task="Run discovery and produce the target solution architecture and roadmap for this "
                  "customer brief, ending with explicit handoff notes for the AI FDE.",
         )
@@ -135,6 +137,7 @@ class Orchestrator:
 
         build = fde.respond(
             brief,
+            fde_history,
             extra_context=f"[AI FDA solution design]:\n{design.content}",
             task="Implement the AI FDA's design: give the build plan, project structure, key "
                  "runnable code, evaluation plan and deployment steps. Flag any design concerns.",
